@@ -10,6 +10,9 @@ export default defineConfig({
 	integrations: [react(), keystatic()],
 	session: { driver: sessionDrivers.lruCache() },
 	vite: {
+		optimizeDeps: {
+			exclude: ['@keystatic/astro/api'],
+		},
 		build: {
 			rollupOptions: {
 				input: '@astrojs/cloudflare/entrypoints/server',
