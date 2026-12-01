@@ -1,0 +1,171 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Scaffold Astro project",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"create",
+				"astro@latest",
+				".",
+				"--",
+				"--template",
+				"minimal",
+				"--install",
+				"--no-git",
+				"--yes"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Build Astro site",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install compatible Astro",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"install",
+				"astro@^6.0.0"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install Keystatic packages",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"install",
+				"@keystatic/core",
+				"@keystatic/astro"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run Astro dev server",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Install Keystatic React runtime",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"install",
+				"@astrojs/react",
+				"react",
+				"react-dom"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install Keystatic Markdoc runtime",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"install",
+				"@astrojs/markdoc"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install CSV parser",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"install",
+				"csv-parse"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate CSV import template",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"run",
+				"import:csv",
+				"--",
+				"templates/incident-import.csv",
+				"--confirm-sanitized",
+				"--dry-run"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Dry-run sample incident CSV",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"run",
+				"import:csv",
+				"--",
+				"tmp/incident-import-dry-run.csv",
+				"--confirm-sanitized",
+				"--dry-run"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Import synthetic CSV record",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"celestial-cycle",
+				"run",
+				"import:csv",
+				"--",
+				"tmp/incident-import-dry-run.csv",
+				"--confirm-sanitized"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

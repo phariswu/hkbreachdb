@@ -1,0 +1,360 @@
+---
+type IncidentRecord = {
+	dateReported: string;
+	within90DayWindow: boolean;
+	status: string;
+	citedByHKCERT: boolean;
+	sectorCategory: string;
+	industrySubCategory: string;
+	organisationName: string;
+	breachTypeRootCause: string;
+	compromisedDataDetails: string;
+	estimatedAffectedCount: string;
+	sourceCitations?: string;
+};
+
+const incidentEntries = Object.values(import.meta.glob<IncidentRecord>('../content/incidents/*/index.json', {
+	eager: true,
+	import: 'default',
+}));
+const incidents = incidentEntries
+	.map((entry) => {
+		const sourceUrls = String(entry.sourceCitations ?? '')
+			.split(/\r?\n/)
+			.map((source) => source.trim())
+			.filter((source) => /^https?:\/\//i.test(source));
+
+		return { ...entry, sourceUrls };
+	})
+	.filter((incident) => incident.sourceUrls.length > 0)
+	.sort((first, second) => second.dateReported.localeCompare(first.dateReported));
+
+const sectors = [...new Set(incidents.map(({ sectorCategory }) => sectorCategory).filter(Boolean))].sort();
+const dateLabel = (date: string) => date;
+const countLabel = incidents.length.toLocaleString('en-HK');
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="generator" content={Astro.generator} />
+		<meta name="description" content="A source-led register of publicly reported data incidents in Hong Kong." />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+		<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+		<title>HK Breach Watch | Public Incident Register</title>
+	</head>
+	<body>
+		<header class="masthead">
+			<a class="brand" href="/" aria-label="HK Breach Watch home">
+				<span class="brand-mark" aria-hidden="true">HK</span>
+				<span class="brand-name">BREACH<span>WATCH</span></span>
+			</a>
+			<nav aria-label="Primary navigation">
+				<a class="active" href="/">Incident register</a>
+			</nav>
+		</header>
+
+		<main>
+			<section class="intro" aria-labelledby="page-title">
+				<div class="intro-copy">
+					<p class="eyebrow"><span class="live-dot"></span> PUBLIC DISCLOSURES · HONG KONG</p>
+					<h1 id="page-title">The incident<br /><em>register.</em></h1>
+					<p class="dek">A source-led record of publicly reported data incidents. Entries are summarized from cited disclosures; unverified claims are labelled.</p>
+				</div>
+				<div class="issue-stamp" aria-label={`${countLabel} sourced incidents listed`}>
+					<span class="stamp-label">SOURCED ENTRIES</span>
+					<strong>{countLabel}</strong>
+					<span class="stamp-note">updated as disclosures emerge</span>
+				</div>
+			</section>
+
+			<section class="register" aria-labelledby="register-title">
+				<div class="section-heading">
+					<div>
+					<p class="eyebrow">INCIDENT LOG <span class="divider">/</span> 2026</p>
+					<h2 id="register-title">Reported incidents</h2>
+				</div>
+			</div>
+
+				<div class="toolbar" role="search" aria-label="Filter incident register">
+					<label class="search-box">
+						<span class="search-icon" aria-hidden="true">⌕</span>
+						<span class="visually-hidden">Search incidents</span>
+						<input id="incident-search" type="search" placeholder="Search organisation, sector, or incident" autocomplete="off" />
+					</label>
+					<label class="filter-control">
+						<span>Status</span>
+						<select id="status-filter" aria-label="Filter by status">
+							<option value="">All statuses</option>
+							<option value="confirmed">Confirmed</option>
+							<option value="suspected">Suspected</option>
+							<option value="excluded">Non-HK / Excluded Scope</option>
+						</select>
+					</label>
+					<label class="filter-control sector-control">
+						<span>Sector</span>
+						<select id="sector-filter" aria-label="Filter by sector">
+							<option value="">All sectors</option>
+							{sectors.map((sector) => <option value={sector}>{sector}</option>)}
+						</select>
+					</label>
+					<button class="clear-button" id="clear-filters" type="button">Clear</button>
+				</div>
+
+				<div class="table-meta">
+					<p><strong id="visible-count">{countLabel}</strong> sourced records</p>
+					<p class="scroll-hint">Scroll horizontally to view all fields <span aria-hidden="true">→</span></p>
+				</div>
+
+				<div class="table-frame" tabindex="0" aria-label="Scrollable incident register table">
+					<table>
+						<colgroup>
+							<col class="col-date" /><col class="col-window" /><col class="col-status" /><col class="col-cited" />
+							<col class="col-sector" /><col class="col-industry" /><col class="col-organisation" /><col class="col-type" />
+							<col class="col-details" /><col class="col-count" />
+						</colgroup>
+						<thead>
+							<tr>
+								<th scope="col">Date<br />Reported</th>
+								<th scope="col">90-Day<br />Window</th>
+								<th scope="col">Status</th>
+								<th scope="col">Cited by<br />HKCERT</th>
+								<th scope="col">Sector<br />Category</th>
+								<th scope="col">Industry Sub-Category</th>
+								<th scope="col">Organisation / Company Name</th>
+								<th scope="col">Breach Type &amp; Root Cause</th>
+								<th scope="col">Compromised Data Details</th>
+								<th scope="col" class="count-heading">Estimated Affected Count</th>
+							</tr>
+						</thead>
+						<tbody id="incident-rows">
+							{incidents.length ? incidents.map((incident) => (
+								<tr
+									data-search={`${incident.organisationName} ${incident.sectorCategory} ${incident.industrySubCategory} ${incident.breachTypeRootCause} ${incident.compromisedDataDetails}`.toLocaleLowerCase()}
+									data-status={incident.status}
+									data-sector={incident.sectorCategory}
+								>
+									<td class="date-cell">{dateLabel(incident.dateReported)}</td>
+									<td class="center-cell">{incident.within90DayWindow ? 'Yes' : 'No'}</td>
+									<td><span class={`status-pill status-${incident.status}`}>{incident.status}</span></td>
+									<td class="center-cell">{incident.citedByHKCERT ? 'Yes' : 'No'}</td>
+									<td>{incident.sectorCategory}</td>
+									<td>{incident.industrySubCategory}</td>
+									<td class="organisation-cell">
+										<strong>{incident.organisationName}</strong>
+										<details class="source-details">
+											<summary>{incident.sourceUrls.length} public {incident.sourceUrls.length === 1 ? 'source' : 'sources'}</summary>
+											<ul>
+												{incident.sourceUrls.map((source) => <li><a href={source} target="_blank" rel="noopener noreferrer">{new URL(source).hostname}</a></li>)}
+											</ul>
+										</details>
+									</td>
+									<td>{incident.breachTypeRootCause}</td>
+									<td>{incident.compromisedDataDetails}</td>
+									<td class="count-cell">{incident.estimatedAffectedCount || '—'}</td>
+								</tr>
+							)) : (
+								<tr class="empty-state"><td colspan="10"><span class="empty-mark">—</span><strong>No sourced incidents listed yet</strong><span>Records appear here after an editor adds a public citation in Keystatic.</span></td></tr>
+							)}
+							<tr id="no-results" class="empty-state no-results" hidden><td colspan="10"><strong>No matching incidents</strong><span>Try changing your search or filters.</span></td></tr>
+						</tbody>
+					</table>
+				</div>
+				<p class="privacy-note"><span aria-hidden="true">i</span> This register contains incident-level summaries only. It does not publish personal records, credentials, or breach files.</p>
+			</section>
+		</main>
+
+		<footer>
+			<span>HK BREACH WATCH <span class="footer-dot">·</span> PUBLIC INTEREST REGISTER</span>
+		</footer>
+	</body>
+</html>
+
+<script>
+	const searchInput = document.querySelector<HTMLInputElement>('#incident-search');
+	const statusFilter = document.querySelector<HTMLSelectElement>('#status-filter');
+	const sectorFilter = document.querySelector<HTMLSelectElement>('#sector-filter');
+	const clearButton = document.querySelector<HTMLButtonElement>('#clear-filters');
+	const incidentRows = [...document.querySelectorAll<HTMLTableRowElement>('#incident-rows tr[data-search]')];
+	const noResults = document.querySelector<HTMLTableRowElement>('#no-results');
+	const visibleCount = document.querySelector<HTMLElement>('#visible-count');
+
+	function updateRows() {
+		const query = searchInput?.value.trim().toLocaleLowerCase() ?? '';
+		const status = statusFilter?.value ?? '';
+		const sector = sectorFilter?.value ?? '';
+		let visible = 0;
+
+		for (const row of incidentRows) {
+			const matches = (row.dataset.search ?? '').includes(query)
+				&& (!status || row.dataset.status === status)
+				&& (!sector || row.dataset.sector === sector);
+			row.hidden = !matches;
+			if (matches) visible += 1;
+		}
+
+		if (noResults) noResults.hidden = visible > 0;
+		if (visibleCount) visibleCount.textContent = visible.toLocaleString();
+	}
+
+	searchInput?.addEventListener('input', updateRows);
+	statusFilter?.addEventListener('change', updateRows);
+	sectorFilter?.addEventListener('change', updateRows);
+	clearButton?.addEventListener('click', () => {
+		if (searchInput) searchInput.value = '';
+		if (statusFilter) statusFilter.value = '';
+		if (sectorFilter) sectorFilter.value = '';
+		updateRows();
+	});
+</script>
+
+<style>
+	:root {
+		font-family: 'DM Sans', 'Segoe UI', sans-serif;
+		color: #172b32;
+		background: #f1f4f1;
+		font-synthesis: none;
+		text-rendering: optimizeLegibility;
+		--ink: #172b32;
+		--muted: #64757b;
+		--line: #d3dcdd;
+		--blue: #205779;
+		--blue-deep: #173d56;
+		--paper: #f1f4f1;
+		--white: #fff;
+		--coral: #c9523a;
+		--green: #2b705f;
+	}
+
+	* { box-sizing: border-box; }
+	body { min-width: 360px; margin: 0; }
+	a { color: inherit; }
+	.masthead, main, footer { width: min(100% - 64px, 1440px); margin-inline: auto; }
+	.masthead { height: 78px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+	.brand { display: inline-flex; gap: 11px; align-items: center; text-decoration: none; }
+	.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; background: var(--coral); color: var(--white); font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
+	.brand-name { display: flex; gap: 5px; font-size: 12px; font-weight: 800; letter-spacing: 0; }
+	.brand-name span { color: var(--blue); }
+	nav { display: flex; align-items: center; gap: 28px; height: 100%; font-size: 13px; font-weight: 600; }
+	nav a { height: 100%; display: inline-flex; align-items: center; text-decoration: none; color: var(--muted); }
+	nav a.active { color: var(--ink); border-bottom: 2px solid var(--coral); }
+	nav .admin-link { color: var(--blue); }
+	.intro { display: flex; justify-content: space-between; align-items: end; gap: 40px; padding: 66px 0 57px; border-bottom: 1px solid var(--line); }
+	.eyebrow { margin: 0 0 16px; color: var(--blue); font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0; }
+	.live-dot { display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--green); }
+	h1 { margin: 0; font-size: 52px; line-height: .99; font-weight: 700; letter-spacing: 0; }
+	h1 em { color: var(--coral); font-family: Georgia, serif; font-weight: 400; }
+	.dek { max-width: 480px; margin: 19px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+	.issue-stamp { min-width: 205px; padding: 4px 0 4px 24px; border-left: 1px solid var(--line); display: grid; gap: 5px; }
+	.stamp-label, .stamp-note { color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 9px; }
+	.issue-stamp strong { color: var(--blue); font-family: 'IBM Plex Mono', monospace; font-size: 34px; font-weight: 500; }
+	.stamp-note { font-family: 'DM Sans', sans-serif; font-size: 11px; }
+	.register { padding: 42px 0 70px; }
+	.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 23px; }
+	.section-heading .eyebrow { margin-bottom: 8px; }
+	.divider { padding-inline: 5px; color: var(--coral); }
+	h2 { margin: 0; font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: 0; }
+	.method-link { color: var(--blue); font-size: 12px; font-weight: 600; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+	.toolbar { display: flex; align-items: center; gap: 10px; padding: 13px; background: #e6eceb; border: 1px solid var(--line); }
+	.search-box { min-width: 240px; flex: 1; height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 12px; background: var(--white); border: 1px solid var(--line); }
+	.search-icon { color: var(--blue); font-size: 22px; line-height: 1; }
+	input, select, button { font: inherit; }
+	.search-box input { width: 100%; border: 0; outline: 0; color: var(--ink); background: transparent; font-size: 12px; }
+	.search-box:focus-within, .filter-control:focus-within { outline: 2px solid #4985a4; outline-offset: 1px; }
+	.filter-control { height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid var(--line); background: var(--white); }
+	.filter-control span { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+	.filter-control select { max-width: 170px; border: 0; outline: 0; color: var(--ink); background: var(--white); font-size: 12px; }
+	.sector-control select { max-width: 180px; }
+	.clear-button { height: 40px; padding: 0 12px; border: 1px solid #b9c9cc; background: transparent; color: var(--blue-deep); font-size: 12px; font-weight: 700; cursor: pointer; }
+	.clear-button:hover { background: var(--white); }
+	.table-meta { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 9px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+	.table-meta p { margin: 0; }
+	.table-meta strong { color: var(--ink); font-weight: 600; }
+	.scroll-hint span { color: var(--coral); }
+	.table-frame { overflow: auto; max-height: 650px; border: 1px solid #bdcbd0; background: var(--white); scrollbar-color: #7893a0 #e7ecec; }
+	table { width: 100%; min-width: 1780px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+	.col-date { width: 94px; }
+	.col-window { width: 92px; }
+	.col-status { width: 116px; }
+	.col-cited { width: 90px; }
+	.col-sector { width: 140px; }
+	.col-industry { width: 180px; }
+	.col-organisation { width: 220px; }
+	.col-type { width: 245px; }
+	.col-details { width: 470px; }
+	.col-count { width: 130px; }
+	thead th { position: sticky; top: 0; z-index: 1; height: 48px; padding: 9px 10px; border-right: 1px solid #527894; background: var(--blue); color: var(--white); text-align: left; vertical-align: middle; font-size: 11px; line-height: 1.25; font-weight: 700; }
+	thead th:last-child { border-right: 0; }
+	.count-heading { text-align: right; }
+	tbody td { padding: 11px 10px; border-right: 1px solid #d5dddf; border-bottom: 1px solid #d5dddf; color: #26373c; vertical-align: top; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+	tbody tr:nth-child(even):not(.empty-state) { background: #edf3f7; }
+	tbody tr:hover:not(.empty-state) { background: #e5eff2; }
+	tbody td:last-child { border-right: 0; }
+	.date-cell, .count-cell { font-family: 'IBM Plex Mono', monospace; font-size: 10px; white-space: nowrap; }
+	.center-cell { text-align: center; }
+	.count-cell { text-align: right; }
+	.organisation-cell strong { display: block; color: var(--ink); font-size: 11px; }
+	.status-pill { display: inline-block; padding: 3px 7px; border: 1px solid #c5d5d9; background: #f5f8f8; color: #52666d; font-size: 10px; white-space: nowrap; }
+	.status-confirmed { border-color: #b7d1c7; background: #e8f2ed; color: #28614e; }
+	.status-suspected { border-color: #ead2aa; background: #fbf3e5; color: #88652a; }
+	.status-excluded { border-color: #d0d5d6; background: #f0f2f2; color: #5f6b6e; }
+	.source-details { margin-top: 6px; color: var(--blue); font-size: 10px; }
+	.source-details summary { width: fit-content; cursor: pointer; }
+	.source-details ul { display: grid; gap: 3px; margin: 5px 0 0; padding-left: 16px; }
+	.source-details a { color: var(--blue); text-underline-offset: 2px; }
+	.empty-state td { height: 160px; color: var(--muted); text-align: center; vertical-align: middle; }
+	.empty-state td strong, .empty-state td span { display: block; }
+	.empty-state td strong { margin-bottom: 5px; color: var(--ink); font-size: 13px; }
+	.empty-state td span { font-size: 11px; }
+	.empty-mark { color: var(--coral); font-family: 'IBM Plex Mono', monospace; font-size: 24px !important; }
+	.no-results[hidden] { display: none; }
+	.privacy-note { display: flex; gap: 8px; align-items: center; margin: 13px 0 0; color: var(--muted); font-size: 11px; }
+	.privacy-note > span { display: grid; place-items: center; width: 16px; height: 16px; flex: 0 0 16px; border: 1px solid #aebfc2; border-radius: 50%; color: var(--blue); font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+	footer { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 9px; }
+	footer a { color: var(--blue); text-decoration: none; }
+	.footer-dot { padding: 0 5px; color: var(--coral); }
+	.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+	@media (max-width: 760px) {
+		.masthead, main, footer { width: min(100% - 32px, 1440px); }
+		.masthead { height: 65px; }
+		nav { gap: 16px; font-size: 11px; }
+		.intro { align-items: start; padding: 44px 0 35px; }
+		h1 { font-size: 39px; }
+		.dek { max-width: 400px; font-size: 13px; }
+		.issue-stamp { min-width: 112px; padding-left: 12px; }
+		.issue-stamp strong { font-size: 27px; }
+		.stamp-note { max-width: 100px; line-height: 1.4; }
+		.register { padding-top: 32px; }
+		.section-heading { align-items: start; }
+		.method-link { max-width: 140px; text-align: right; line-height: 1.5; }
+		.toolbar { flex-wrap: wrap; }
+		.search-box { flex-basis: 100%; }
+		.filter-control { flex: 1; justify-content: space-between; }
+		.filter-control select, .sector-control select { max-width: 155px; }
+		.clear-button { flex: 0 0 auto; }
+		.scroll-hint { display: none; }
+		footer { font-size: 8px; }
+	}
+
+	@media (max-width: 460px) {
+		.masthead, main, footer { width: min(100% - 24px, 1440px); }
+		.brand-name { flex-direction: column; gap: 0; font-size: 10px; }
+		nav { gap: 12px; }
+		.intro { gap: 14px; }
+		h1 { font-size: 34px; }
+		.dek { font-size: 12px; }
+		.issue-stamp { min-width: 90px; }
+		.stamp-label { font-size: 8px; }
+		.stamp-note { font-size: 9px; }
+		.section-heading { gap: 10px; }
+		h2 { font-size: 21px; }
+		.method-link { font-size: 10px; }
+		.filter-control { gap: 4px; padding-inline: 7px; }
+		.filter-control span { font-size: 8px; }
+		.filter-control select, .sector-control select { max-width: 120px; font-size: 10px; }
+	}
+</style>
