@@ -27,6 +27,7 @@ const statusValues = new Map([
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const outputRoot = resolve(projectRoot, 'src/content/incidents');
+const sectorOptions = JSON.parse(await readFile(new URL('../src/data/sector-options.json', import.meta.url), 'utf8'));
 
 function parseYesNo(value, field, line) {
 	const normalized = value.trim().toLowerCase();
@@ -87,13 +88,17 @@ function mapRecord(cells, line) {
 	if (!status) {
 		throw new Error(`Row ${line}: Status must be Confirmed, Suspected, or Non-HK / Excluded Scope.`);
 	}
+	const sectorCategory = sectorOptions.find((sector) => sector.toLowerCase() === values['Sector Category'].toLowerCase());
+	if (!sectorCategory) {
+		throw new Error(`Row ${line}: Sector Category must be one of: ${sectorOptions.join(', ')}.`);
+	}
 
 	return {
 		dateReported: parseDate(values['Date Reported'], line),
 		within90DayWindow: parseYesNo(values['90-Day Window'], '90-Day Window', line),
 		status,
 		citedByHKCERT: parseYesNo(values['Cited by HKCERT'], 'Cited by HKCERT', line),
-		sectorCategory: values['Sector Category'],
+		sectorCategory,
 		industrySubCategory: values['Industry Sub-Category'],
 		organisationName,
 		breachTypeRootCause: values['Breach Type & Root Cause'],

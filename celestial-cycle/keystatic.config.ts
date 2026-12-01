@@ -1,4 +1,5 @@
 import { collection, config, fields } from '@keystatic/core';
+import sectorOptions from './src/data/sector-options.json';
 
 export default config({
 	storage: {
@@ -24,7 +25,10 @@ export default config({
 					defaultValue: 'suspected',
 				}),
 				citedByHKCERT: fields.checkbox({ label: 'Cited by HKCERT' }),
-				sectorCategory: fields.text({ label: 'Sector Category' }),
+				sectorCategory: fields.select({
+					label: 'Sector Category',
+					options: sectorOptions.map((sector) => ({ label: sector, value: sector })),
+				}),
 				industrySubCategory: fields.text({ label: 'Industry Sub-Category' }),
 				organisationName: fields.slug({ name: { label: 'Organisation / Company Name' } }),
 				breachTypeRootCause: fields.text({ label: 'Breach Type & Root Cause', multiline: true }),

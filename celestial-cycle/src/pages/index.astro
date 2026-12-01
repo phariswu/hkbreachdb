@@ -1,4 +1,6 @@
 ---
+import sectorOptions from '../data/sector-options.json';
+
 type IncidentRecord = {
 	dateReported: string;
 	within90DayWindow: boolean;
@@ -29,9 +31,17 @@ const incidents = incidentEntries
 	.filter((incident) => incident.sourceUrls.length > 0)
 	.sort((first, second) => second.dateReported.localeCompare(first.dateReported));
 
-const sectors = [...new Set(incidents.map(({ sectorCategory }) => sectorCategory).filter(Boolean))].sort();
 const dateLabel = (date: string) => date;
 const countLabel = incidents.length.toLocaleString('en-HK');
+const confirmedCount = incidents.filter(({ status }) => status === 'confirmed').length;
+const suspectedCount = incidents.filter(({ status }) => status === 'suspected').length;
+const hkcertCount = incidents.filter(({ citedByHKCERT }) => citedByHKCERT).length;
+const recentCount = incidents.filter(({ within90DayWindow }) => within90DayWindow).length;
+const sectorStats = sectorOptions.map((sector) => ({
+	sector,
+	count: incidents.filter((incident) => incident.sectorCategory === sector).length,
+}));
+const maxSectorCount = Math.max(1, ...sectorStats.map(({ count }) => count));
 ---
 
 <!doctype html>
@@ -71,6 +81,50 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 				</div>
 			</section>
 
+			<section class="overview" aria-labelledby="overview-title">
+				<div class="overview-heading">
+					<div>
+						<p class="eyebrow">REGISTER SNAPSHOT <span class="divider">/</span> SOURCED DATA</p>
+						<h2 id="overview-title">At a glance</h2>
+					</div>
+					<p>Counts reflect records with public citations.</p>
+				</div>
+				<div class="overview-layout">
+					<dl class="summary-stats" aria-label="Incident summary statistics">
+						<div><dt>Sourced incidents</dt><dd>{countLabel}</dd></div>
+						<div><dt>Confirmed</dt><dd>{confirmedCount.toLocaleString('en-HK')}</dd></div>
+						<div><dt>Suspected</dt><dd>{suspectedCount.toLocaleString('en-HK')}</dd></div>
+						<div><dt>Within 90 days</dt><dd>{recentCount.toLocaleString('en-HK')}</dd></div>
+						<div><dt>Cited by HKCERT</dt><dd>{hkcertCount.toLocaleString('en-HK')}</dd></div>
+				</dl>
+					<figure class="sector-chart" aria-labelledby="sector-chart-title">
+						<figcaption>
+							<p class="eyebrow">SECTOR MIX</p>
+							<h3 id="sector-chart-title">Incidents by sector</h3>
+						</figcaption>
+						<ul class="sector-bars">
+							{sectorStats.map(({ sector, count }) => (
+								<li>
+									<span class="sector-name">{sector}</span>
+									<div
+										class="sector-track"
+										role="progressbar"
+										aria-label={`${sector}: ${count} incidents`}
+										aria-valuemin="0"
+										aria-valuemax={maxSectorCount}
+										aria-valuenow={count}
+									>
+										<span style={`width: ${(count / maxSectorCount) * 100}%`}></span>
+									</div>
+									<strong>{count.toLocaleString('en-HK')}</strong>
+								</li>
+							))}
+						</ul>
+						{incidents.length === 0 && <p class="chart-empty">No sourced incidents to chart yet.</p>}
+					</figure>
+				</div>
+			</section>
+
 			<section class="register" aria-labelledby="register-title">
 				<div class="section-heading">
 					<div>
@@ -98,7 +152,7 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 						<span>Sector</span>
 						<select id="sector-filter" aria-label="Filter by sector">
 							<option value="">All sectors</option>
-							{sectors.map((sector) => <option value={sector}>{sector}</option>)}
+							{sectorOptions.map((sector) => <option value={sector}>{sector}</option>)}
 						</select>
 					</label>
 					<button class="clear-button" id="clear-filters" type="button">Clear</button>
@@ -230,7 +284,7 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 	}
 
 	* { box-sizing: border-box; }
-	body { min-width: 360px; margin: 0; }
+	body { min-width: 320px; margin: 0; }
 	a { color: inherit; }
 	.masthead, main, footer { width: min(100% - 64px, 1440px); margin-inline: auto; }
 	.masthead { height: 78px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
@@ -252,6 +306,27 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 	.stamp-label, .stamp-note { color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 9px; }
 	.issue-stamp strong { color: var(--blue); font-family: 'IBM Plex Mono', monospace; font-size: 34px; font-weight: 500; }
 	.stamp-note { font-family: 'DM Sans', sans-serif; font-size: 11px; }
+	.overview { padding: 28px 0 34px; border-bottom: 1px solid var(--line); }
+	.overview-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 18px; }
+	.overview-heading .eyebrow { margin-bottom: 8px; }
+	.overview-heading > p { margin: 0 0 3px; color: var(--muted); font-size: 11px; }
+	.overview-layout { display: grid; gap: 24px; }
+	.summary-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border-block: 1px solid var(--line); }
+	.summary-stats > div { display: flex; flex-direction: column; gap: 7px; padding: 13px 14px 13px 0; border-right: 1px solid var(--line); }
+	.summary-stats > div + div { padding-left: 14px; }
+	.summary-stats > div:last-child { border-right: 0; }
+	.summary-stats dt { color: var(--muted); font-size: 11px; }
+	.summary-stats dd { margin: 0; color: var(--blue); font-family: 'IBM Plex Mono', monospace; font-size: 25px; line-height: 1; font-weight: 500; }
+	.sector-chart { margin: 0; }
+	.sector-chart figcaption .eyebrow { margin-bottom: 6px; }
+	.sector-chart h3 { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.25; }
+	.sector-bars { display: grid; gap: 9px; margin: 14px 0 0; padding: 0; list-style: none; }
+	.sector-bars li { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(100px, 2fr) 36px; align-items: center; gap: 14px; font-size: 11px; }
+	.sector-name { color: var(--muted); }
+	.sector-track { height: 9px; overflow: hidden; background: #e2e9e9; }
+	.sector-track > span { display: block; height: 100%; background: var(--blue); }
+	.sector-bars li strong { color: var(--ink); font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500; text-align: right; }
+	.chart-empty { margin: 10px 0 0; color: var(--muted); font-size: 10px; }
 	.register { padding: 42px 0 70px; }
 	.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 23px; }
 	.section-heading .eyebrow { margin-bottom: 8px; }
@@ -318,10 +393,11 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 	.footer-dot { padding: 0 5px; color: var(--coral); }
 	.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-	@media (max-width: 760px) {
+	@media (max-width: 860px) {
 		.masthead, main, footer { width: min(100% - 32px, 1440px); }
 		.masthead { height: 65px; }
 		nav { gap: 16px; font-size: 11px; }
+		.summary-stats dd { font-size: 23px; }
 		.intro { align-items: start; padding: 44px 0 35px; }
 		h1 { font-size: 39px; }
 		.dek { max-width: 400px; font-size: 13px; }
@@ -353,6 +429,13 @@ const countLabel = incidents.length.toLocaleString('en-HK');
 		.section-heading { gap: 10px; }
 		h2 { font-size: 21px; }
 		.method-link { font-size: 10px; }
+		.overview-heading { align-items: start; flex-direction: column; gap: 8px; }
+		.summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.summary-stats > div { min-height: 68px; padding: 11px 10px 11px 0; border-bottom: 1px solid var(--line); }
+		.summary-stats > div + div { padding-left: 10px; }
+		.summary-stats > div:nth-child(even) { border-right: 0; }
+		.summary-stats > div:last-child { border-bottom: 0; }
+		.sector-bars li { grid-template-columns: minmax(105px, 1fr) minmax(60px, 1.2fr) 30px; gap: 8px; font-size: 10px; }
 		.filter-control { gap: 4px; padding-inline: 7px; }
 		.filter-control span { font-size: 8px; }
 		.filter-control select, .sector-control select { max-width: 120px; font-size: 10px; }
