@@ -1,12 +1,26 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, envField, sessionDrivers } from 'astro/config';
+import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
 import keystatic from '@keystatic/astro';
 
-// https://astro.build/config
-export default defineConfig(({ command }) => {
-	return {
-		output: 'server',
-		integrations: [react(), keystatic()],
-	};
+export default defineConfig({
+	output: 'server',
+	adapter: cloudflare({ imageService: 'compile', prerenderEnvironment: 'node' }),
+	integrations: [react(), keystatic()],
+	session: { driver: sessionDrivers.lruCache() },
+	vite: {
+		build: {
+			rollupOptions: {
+				input: '@astrojs/cloudflare/entrypoints/server',
+			},
+		},
+	},
+	env: {
+		schema: {
+			KEYSTATIC_GITHUB_CLIENT_ID: envField.string({ context: 'server', access: 'secret', optional: true }),
+			KEYSTATIC_GITHUB_CLIENT_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+			KEYSTATIC_SECRET: envField.string({ context: 'server', access: 'secret', optional: true }),
+		},
+	},
 });

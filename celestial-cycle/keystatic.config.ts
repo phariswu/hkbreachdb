@@ -2,9 +2,9 @@ import { collection, config, fields } from '@keystatic/core';
 import sectorOptions from './src/data/sector-options.json';
 
 export default config({
-	storage: {
-		kind: 'local',
-	},
+	storage: import.meta.env.DEV
+		? { kind: 'local' }
+		: { kind: 'github', repo: 'phariswu/hkbreachdb' },
 	collections: {
 		incidents: collection({
 			label: 'Incidents',

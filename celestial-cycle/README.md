@@ -31,10 +31,9 @@ The Git repository root contains workspace-level setup and the Astro application
 |-- .vscode/tasks.json            # Build and local server tasks
 |-- .gitignore                    # Ignore generated files and local secrets
 `-- celestial-cycle/               # Astro application root
-	|-- astro.config.mjs           # Local Astro + React + Keystatic integration
-	|-- astro.config.static.mjs    # Static production build configuration
-	|-- wrangler.jsonc              # Cloudflare Workers static assets config
-	|-- keystatic.config.ts        # Incident collection fields and local storage
+	|-- astro.config.mjs           # Astro SSR, Cloudflare adapter, React, Keystatic
+	|-- wrangler.jsonc              # Cloudflare Worker entrypoint and asset binding
+	|-- keystatic.config.ts        # Incident schema and local/GitHub storage modes
 	|-- scripts/import-incidents.mjs
 	|-- templates/incident-import.csv
 	|-- src/pages/index.astro      # Public incident register
@@ -42,6 +41,7 @@ The Git repository root contains workspace-level setup and the Astro application
 ```
 
 `src/pages/index.astro` renders the table and filters. `keystatic.config.ts` defines the incident fields. The CSV importer writes one JSON entry per incident under `src/content/incidents/`; the page loads these entries at build time, so imported records become part of the static site after the next build and deployment.
+`src/pages/index.astro` renders the table, filters, and sector summary. `keystatic.config.ts` defines incident fields and switches from local storage in development to GitHub storage in production. The CSV importer writes one JSON entry per incident under `src/content/incidents/`; these records are bundled into the site build.
 
 ## Local Development
 
@@ -98,7 +98,8 @@ npm run build
 npm run preview
 ```
 
-The production build uses `astro.config.static.mjs` and writes the static site to `dist/` inside `celestial-cycle/`.
+The production build uses Astro's Cloudflare adapter. Public pages are prerendered where possible, while the Keystatic admin and API routes run on the Worker.
+The production build uses Astro's Cloudflare adapter. Public routes and Keystatic's admin/API routes are served by the Worker, with built assets served through the configured assets binding.
 
 ## Deploy To Cloudflare Workers
 
@@ -108,14 +109,19 @@ This repository keeps the Astro app in the `celestial-cycle/` subdirectory. Conf
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 
-`wrangler.jsonc` points Wrangler at the generated `./dist` static assets. The build command must run before the deploy command; otherwise Wrangler has no files to upload. Do not set the root directory to the repository root unless you also change all paths and commands to target `celestial-cycle/`.
-
-If using Cloudflare Pages instead, set the project root to `celestial-cycle`, the build command to `npm run build`, and the output directory to `dist`. Pages manages its own upload; do not use `npx wrangler deploy` as the Pages deploy command.
+`wrangler.jsonc` configures the Worker server entry point and the generated `./dist` static assets. The build command must run before the deploy command; otherwise Wrangler has no files to upload. This Astro 6 adapter setup targets Cloudflare Workers, not Cloudflare Pages.
+`wrangler.jsonc` configures the Worker server entry point and generated `./dist` assets. The build command must run before the deploy command; otherwise Wrangler has no files to upload. This Astro 6 adapter setup targets Cloudflare Workers, not Cloudflare Pages.
 
 ## CMS And Login Status
 
-Keystatic's incident collection is currently configured with local file storage. A separate Keystatic admin/login flow is not yet ready: the `/keystatic` route returned 404 during local verification, and the collection is not configured for GitHub storage. The working record-entry path today is the CSV importer described above.
+In local development, Keystatic uses local file storage. In production, it uses GitHub storage for `phariswu/hkbreachdb`; editor access is through GitHub accounts with repository write access. There is no email/password registration. Do not put credentials or deployment secrets in CSV files or commit them to the repository.
 
-There is no email/password registration or editor login in this setup. Keystatic's hosted authentication uses GitHub accounts and repository access. A hosted editor also needs a server-capable deployment; the static Cloudflare Pages build only publishes the public site. Do not enter GitHub credentials or deployment secrets in CSV files or commit them to the repository.
+To enable the hosted editor:
+
+1. Follow Keystatic's [GitHub mode setup](https://keystatic.com/docs/github-mode) to create a GitHub App for this repository.
+2. Set `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` as a Cloudflare Workers Builds environment variable. This value is embedded into the admin UI at build time.
+3. Add `KEYSTATIC_GITHUB_CLIENT_ID`, `KEYSTATIC_GITHUB_CLIENT_SECRET`, and `KEYSTATIC_SECRET` as Worker secrets in **Workers & Pages → hkbreachdb → Settings → Variables and Secrets**. Keep the client secret and Keystatic secret private; `KEYSTATIC_SECRET` should be a long random value.
+4. Rebuild and deploy. Open `/keystatic` and sign in with an account that has write access to the repository.
+4. Rebuild and deploy. Open `/keystatic` and sign in with a GitHub account that has write access to the repository. Only set `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` after creating the GitHub App; the Worker route can load before then, but authentication will not complete until all App settings and secrets are configured.
 
 The repository currently contains no incident records. This is intentional; add only reviewed records with public citations.
