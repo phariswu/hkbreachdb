@@ -11,6 +11,7 @@ export default defineConfig({
 	session: { driver: sessionDrivers.lruCache() },
 	vite: {
 		optimizeDeps: {
+			entries: ['keystatic.config.*', '!.astro/keystatic-imports.js'],
 			exclude: ['@keystatic/astro/api'],
 		},
 		build: {
