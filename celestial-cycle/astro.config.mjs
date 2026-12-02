@@ -10,6 +10,15 @@ export default defineConfig({
 	integrations: [react(), keystatic()],
 	session: { driver: sessionDrivers.lruCache() },
 	vite: {
+		environments: {
+			ssr: {
+				optimizeDeps: {
+					noDiscovery: true,
+					entries: [],
+					exclude: ['@keystatic/astro/api', 'virtual:keystatic-config'],
+				},
+			},
+		},
 		optimizeDeps: {
 			entries: ['keystatic.config.*', '!.astro/keystatic-imports.js'],
 			exclude: ['@keystatic/astro/api'],
